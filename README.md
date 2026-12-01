@@ -3,7 +3,7 @@
 An [Alt1](https://runeapps.org/alt1) app for the Ghrazi Blood Knights fight. It shows:
 
 - **The current boss phase** (1–5), read from the phase box under the boss health bar.
-- **The next special attack** in phases 4 and 5, plus the one after it.
+- **The next special attack** in every phase, plus the one after it.
 
 ## Install
 
@@ -28,10 +28,17 @@ The app needs **pixel** permission.
 | BEAR THE CRIMSON MARK | Meatball |
 | Drown in Blood! | Waves |
 | LET THE SANGUINE ENGULF YOU | Diamond |
+| Your mind betrays you! | Mind flail |
 
 Tiles has no chat line. It always comes with bleed.
 
-- **Cycles:** both phases have a 6-spec cycle. Phase 4 starts at spec 1. On entering phase 5 the count carries on in the phase 5 cycle: if phase 4's last spec was #2, phase 5 starts at #3.
+- **Cycles:** phases 1–3 have a 3-spec cycle and phases 4–5 a 6-spec cycle. Phase 1 and phase 4 start at spec 1. Phases 2, 3 and 5 carry on from the phase before: if phase 4's last spec was #2, phase 5 starts at #3.
+
+| # | Phase 1 | Phase 2 | Phase 3 |
+|---|---|---|---|
+| 1 | Crosscut | Crosscut | Crosscut |
+| 2 | Lunge + waves | Lunge + mind flail | Lunge + waves |
+| 3 | Bleed + meatball | Bleed + waves | Bleed + diamond |
 
 | # | Phase 4 | Phase 5 |
 |---|---|---|

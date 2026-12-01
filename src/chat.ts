@@ -2,7 +2,7 @@ import * as a1lib from "alt1";
 import ChatBoxReader from "alt1/chatbox";
 
 /** Things the boss says in chat. Tiles has no line (it always comes with bleed). */
-export type SpecTag = "bleed" | "crosscut" | "lunge" | "meatball" | "waves" | "diamond" | "persist"
+export type SpecTag = "bleed" | "crosscut" | "lunge" | "meatball" | "waves" | "diamond" | "mindflail" | "persist"
     | "death"      // boss died
     | "newfight";  // new instance session started (also covers a failed kill)
 
@@ -15,6 +15,7 @@ const PHRASES: { tag: SpecTag, text: string }[] = [
     { tag: "bleed", text: "Your blood becomes tribute" },
     { tag: "diamond", text: "Let the sanguine engulf you" },
     { tag: "waves", text: "Drown in blood" },
+    { tag: "mindflail", text: "Your mind betrays you" },
     { tag: "persist", text: "We must persist" },
     { tag: "death", text: "This cannot be" },
     { tag: "newfight", text: "Welcome to your session against" },

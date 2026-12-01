@@ -1,6 +1,6 @@
 {
 	"appName": "Ghrazi Spec Tracker",
-	"description": "Shows the boss phase and the next special attack in phases 4 and 5",
+	"description": "Shows the boss phase and the next special attack",
 	"appUrl": "./index.html",
 	"configUrl": "./appconfig.json",
 	"iconUrl": "./icon.png",

@@ -79,15 +79,31 @@ function scanFullScreen(n: Needles): boolean {
     return false;
 }
 
-// ----- Special attack cycle (phases 4 & 5) -----
-// P4 always starts at spec 1. Entering P5 keeps the position: if P4's last spec
-// was #2, P5's first is #3.
+// ----- Special attack cycles -----
+// P1 and P4 start at spec 1. P2, P3 and P5 carry the position over from the phase
+// before (e.g. if P4's last spec was #2, P5's first is #3).
 
+type Phase = 1 | 2 | 3 | 4 | 5;
 interface Spec { name: string; tags: SpecTag[]; }
 const spec = (name: string, ...tags: SpecTag[]): Spec => ({ name, tags });
 
 // `tags` = the chat lines each spec produces (tiles has none; it comes with bleed).
-const CYCLES: Record<4 | 5, Spec[]> = {
+const CYCLES: Record<Phase, Spec[]> = {
+    1: [
+        spec("Crosscut", "crosscut"),
+        spec("Lunge + waves", "lunge", "waves"),
+        spec("Bleed + meatball", "bleed", "meatball"),
+    ],
+    2: [
+        spec("Crosscut", "crosscut"),
+        spec("Lunge + mind flail", "lunge", "mindflail"),
+        spec("Bleed + waves", "bleed", "waves"),
+    ],
+    3: [
+        spec("Crosscut", "crosscut"),
+        spec("Lunge + waves", "lunge", "waves"),
+        spec("Bleed + diamond", "bleed", "diamond"),
+    ],
     4: [
         spec("Bleed + tiles", "bleed"),
         spec("Crosscut", "crosscut"),
@@ -105,18 +121,20 @@ const CYCLES: Record<4 | 5, Spec[]> = {
         spec("Lunge + waves/diamond", "lunge", "waves", "diamond"),
     ],
 };
-const CYCLE_LEN = 6;
+// Phase -> the phase it carries the spec position over from.
+const CARRY_FROM: Partial<Record<Phase, Phase>> = { 2: 1, 3: 2, 5: 4 };
+const isPhase = (p: number | null): p is Phase => p === 1 || p === 2 || p === 3 || p === 4 || p === 5;
 // Chat lines this close together belong to the same spec. Observed: a spec's lines can be
 // ~4s apart (lunge -> meatball/waves) while separate specs are >= ~11s apart.
 const SPEC_GROUP_MS = 7000;
 
-let specPhase: 4 | 5 | null = null;  // which cycle is active
+let specPhase: Phase | null = null;  // which cycle is active
 let specIndex = 0;                    // index of the NEXT spec (0-based)
 
 // The spec currently being heard in chat (its lines can arrive over a few seconds).
 let group: { at: number, startIndex: number, tags: Set<SpecTag> } | null = null;
 
-// After the boss dies its phase box can linger, so ignore P4/P5 until a new fight starts
+// After the boss dies its phase box can linger, so ignore phases until a new fight starts
 // (welcome line, an earlier phase, or the box disappearing).
 let fightOver = false;
 
@@ -130,7 +148,7 @@ function resetFight(dead: boolean) {
 /**
  * A spec line was read from chat. Lines within SPEC_GROUP_MS are one spec: we pick the
  * first spec at/after where we were that has all the tags heard so far, and move past it.
- * That self-corrects if we ever drift (e.g. bleed + meatball can only be P4 #4).
+ * That self-corrects if we ever drift (e.g. in P4, bleed + meatball can only be #4).
  */
 function onSpecTag(tag: SpecTag) {
     if (tag === "death") { resetFight(true); return; }
@@ -145,14 +163,14 @@ function onSpecTag(tag: SpecTag) {
 
     const cycle = CYCLES[specPhase];
     const heard = Array.from(group.tags);
-    for (let step = 0; step < CYCLE_LEN; step++) {
-        const k = (group.startIndex + step) % CYCLE_LEN;
+    for (let step = 0; step < cycle.length; step++) {
+        const k = (group.startIndex + step) % cycle.length;
         if (heard.every(t => cycle[k].tags.indexOf(t) !== -1)) {
-            specIndex = (k + 1) % CYCLE_LEN;
+            specIndex = (k + 1) % cycle.length;
             break;
         }
     }
-    renderSpecs();
+    renderSpecs(true);  // chat comes a little before the spec lands, so show it after a delay
 }
 
 const chat = new SpecChat(onSpecTag);
@@ -173,7 +191,8 @@ const specThenEl = document.getElementById("spec-then") as HTMLDivElement;
 /** Call when a spec has happened: move on to the next one in the cycle. */
 function advanceSpec(by = 1) {
     if (specPhase === null) return;
-    specIndex = (specIndex + by + CYCLE_LEN) % CYCLE_LEN;
+    const len = CYCLES[specPhase].length;
+    specIndex = (specIndex + by + len) % len;
     group = null;
     renderSpecs();
 }
@@ -182,24 +201,42 @@ function advanceSpec(by = 1) {
 
 function updateSpecPhase(phase: number | null) {
     if (phase === 1 || phase === 2 || phase === 3) fightOver = false;
-    if (fightOver) return;
-    if (phase === 4 && specPhase !== 4) {
-        specPhase = 4; specIndex = 0; group = null;   // fresh P4: start of cycle
-    } else if (phase === 5 && specPhase !== 5) {
-        specPhase = 5; group = null;                  // carry position over from P4
-    } else if (phase === 1 || phase === 2 || phase === 3) {
-        specPhase = null; specIndex = 0; group = null;
-    }
+    if (fightOver || !isPhase(phase) || phase === specPhase) return;
+    // Carry the position over only from the phase that directly precedes this one
+    // (P1->P2->P3, P4->P5). Anything else - P1, P4, or opening the app mid-fight - starts at #1.
+    const carries = specPhase !== null && CARRY_FROM[phase] === specPhase;
+    specPhase = phase;
+    specIndex = carries ? specIndex % CYCLES[phase].length : 0;
+    group = null;
     renderSpecs();
 }
 
-function renderSpecs() {
+// The boss's chat line comes ~2s before the spec actually happens, so chat-driven
+// advances wait this long before showing. Everything else (phase changes, resets,
+// the Back / Spec done buttons) shows immediately.
+const DISPLAY_DELAY_MS = 2000;
+let pendingRender: ReturnType<typeof setTimeout> | null = null;
+
+function renderSpecs(delayed = false) {
+    if (delayed) {
+        // One timer per spec: extra lines of the same spec don't push it back.
+        // drawSpecs() reads the state when it fires, so it shows the latest result.
+        if (pendingRender === null) {
+            pendingRender = setTimeout(() => { pendingRender = null; drawSpecs(); }, DISPLAY_DELAY_MS);
+        }
+        return;
+    }
+    if (pendingRender !== null) { clearTimeout(pendingRender); pendingRender = null; }
+    drawSpecs();
+}
+
+function drawSpecs() {
     specEl.hidden = specPhase === null;
     if (specPhase === null) return;
     const cycle = CYCLES[specPhase];
-    specLabelEl.textContent = `P${specPhase} next spec (${specIndex + 1}/${CYCLE_LEN})`;
+    specLabelEl.textContent = `P${specPhase} next spec (${specIndex + 1}/${cycle.length})`;
     specNextEl.textContent = cycle[specIndex].name;
-    specThenEl.textContent = `then: ${cycle[(specIndex + 1) % CYCLE_LEN].name}`;
+    specThenEl.textContent = `then: ${cycle[(specIndex + 1) % cycle.length].name}`;
 }
 
 function tick() {

@@ -1,0 +1,16 @@
+{
+	"appName": "Ghrazi Spec Tracker",
+	"description": "Shows the boss phase and the next special attack in phases 4 and 5",
+	"appUrl": "./index.html",
+	"configUrl": "./appconfig.json",
+	"iconUrl": "./icon.png",
+	"defaultWidth": 220,
+	"defaultHeight": 200,
+	"minWidth": 160,
+	"maxWidth": 600,
+	"minHeight": 120,
+	"maxHeight": 600,
+	"requestHandlers": [],
+	"activators": [],
+	"permissions": "pixel"
+}
